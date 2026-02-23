@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CAD & ACS Clinical Companion</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Chosen Palette: "Clinical Warmth" -->
+    <!-- Primary Background: Slate-50 (Neutral/Warm Grey) -->
+    <!-- Primary Text: Slate-800 -->
+    <!-- Accent/Action: Rose-600 (Heart Health/Urgency) -->
+    <!-- Secondary/Data: Blue-600 (Oxygen/Medical) -->
+
+    <!-- Application Structure Plan: 
+         1. Hero Section: Introduction & Objectives.
+         2. Pathophysiology Module: Interactive "Supply vs Demand" chart to explain the root cause of ischemia.
+         3. The Diagnostic Spectrum: The core dashboard. Users select a condition (Stable Angina -> STEMI) to see synchronized updates in ECG visuals, Troponin curves, and clinical text. This links pathophysiology to diagnostics.
+         4. Pharmacology & Management: An interactive grid for MONA and long-term meds, focusing on nursing implications.
+         5. Interventions: A guide to PCI, Thrombolytics, and CABG.
+         Rationale: This flow mimics the clinical reasoning process: Understand the mechanism -> Identify the problem -> Treat the problem.
+    -->
+
+    <!-- Visualization & Content Choices:
+         - Supply/Demand Bar Chart: Visually represents the imbalance causing ischemia (Goal: Inform/Compare).
+         - Simulated ECG (Line Chart): Uses hardcoded data points to draw P-QRS-T waves, dynamically altering the ST segment based on diagnosis (Goal: Compare/Relationships). NO SVG used.
+         - Troponin Curve (Line Chart): Shows the time-course of biomarkers (Goal: Inform/Change).
+         - Medication Grid: Interactive cards for active learning of drug properties (Goal: Organize).
+    -->
+
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px; /* Max width for readability */
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container { height: 350px; }
+        }
+        .nav-btn.active {
+            background-color: #e11d48; /* Rose-600 */
+            color: white;
+            border-color: #e11d48;
+        }
+        .condition-btn.active {
+            background-color: #1e40af; /* Blue-800 */
+            color: white;
+            border-left: 4px solid #e11d48;
+        }
+        .fade-in {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased">
+
+    <!-- Navigation -->
+    <nav class="sticky top-0 z-50 bg-white shadow-md border-b border-slate-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center">
+                    <span class="text-2xl font-bold text-rose-700">♥ Cardio<span class="text-slate-700">Guide</span></span>
+                </div>
+                <div class="hidden md:flex items-center space-x-4">
+                    <button onclick="scrollToSection('patho')" class="px-3 py-2 rounded-md text-sm font-medium hover:text-rose-600 transition">Pathophysiology</button>
+                    <button onclick="scrollToSection('spectrum')" class="px-3 py-2 rounded-md text-sm font-medium hover:text-rose-600 transition">Diagnostic Spectrum</button>
+                    <button onclick="scrollToSection('meds')" class="px-3 py-2 rounded-md text-sm font-medium hover:text-rose-600 transition">Pharmacology</button>
+                    <button onclick="scrollToSection('procedures')" class="px-3 py-2 rounded-md text-sm font-medium hover:text-rose-600 transition">Interventions</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <header class="bg-white border-b border-slate-200">
+        <div class="max-w-7xl mx-auto py-12 px-4 sm:px-6 lg:px-8 text-center">
+            <h1 class="text-4xl font-extrabold text-slate-900 sm:text-5xl sm:tracking-tight lg:text-6xl">
+                CAD & Acute Coronary Syndrome
+            </h1>
+            <p class="mt-5 max-w-xl mx-auto text-xl text-slate-500">
+                An interactive clinical companion for nursing students. Explore the transition from chronic ischemia to acute infarction.
+            </p>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-16">
+
+        <!-- SECTION 1: Pathophysiology (Supply vs Demand) -->
+        <section id="patho" class="scroll-mt-24">
+            <div class="mb-6">
+                <h2 class="text-3xl font-bold text-slate-900 border-l-4 border-rose-600 pl-4">1. The Ischemic Imbalance</h2>
+                <p class="mt-4 text-lg text-slate-600">
+                    Coronary Artery Disease (CAD) is fundamentally a supply and demand problem. Atherosclerosis narrows the arteries, limiting blood flow. 
+                    Interact with the scenarios below to see how physical exertion tips the scale towards ischemia.
+                </p>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-lg p-6 lg:p-8">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                    <!-- Controls -->
+                    <div class="space-y-4">
+                        <h3 class="text-xl font-semibold text-slate-800">Select Clinical Scenario:</h3>
+                        <div class="flex flex-col space-y-2">
+                            <button onclick="updateBalance('healthy_rest')" class="scenario-btn w-full text-left px-4 py-3 rounded-lg border border-slate-200 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-rose-500 transition active" data-scenario="healthy_rest">
+                                <span class="font-bold block">Healthy Heart (Rest)</span>
+                                <span class="text-sm text-slate-500">Supply equals demand. No ischemia.</span>
+                            </button>
+                            <button onclick="updateBalance('healthy_exertion')" class="scenario-btn w-full text-left px-4 py-3 rounded-lg border border-slate-200 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-rose-500 transition" data-scenario="healthy_exertion">
+                                <span class="font-bold block">Healthy Heart (Exertion)</span>
+                                <span class="text-sm text-slate-500">Demand rises, but supply increases to match.</span>
+                            </button>
+                            <button onclick="updateBalance('cad_exertion')" class="scenario-btn w-full text-left px-4 py-3 rounded-lg border border-slate-200 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-rose-500 transition" data-scenario="cad_exertion">
+                                <span class="font-bold block">CAD (Exertion)</span>
+                                <span class="text-sm text-slate-500">Demand rises, supply is fixed/blocked. <span class="text-rose-600 font-bold">ISCHEMIA!</span></span>
+                            </button>
+                        </div>
+                        <div id="patho-explanation" class="mt-4 p-4 bg-blue-50 text-blue-800 rounded-lg text-sm border border-blue-100 fade-in">
+                            At rest, a healthy heart has balanced oxygen supply and demand.
+                        </div>
+                    </div>
+
+                    <!-- Visualization -->
+                    <div class="lg:col-span-2 flex flex-col items-center justify-center bg-slate-50 rounded-lg p-4">
+                        <div class="chart-container">
+                            <canvas id="supplyDemandChart"></canvas>
+                        </div>
+                        <p class="text-center text-xs text-slate-400 mt-2">Visual representation of Oxygen Supply vs. Myocardial Oxygen Demand</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 2: Diagnostic Spectrum -->
+        <section id="spectrum" class="scroll-mt-24">
+            <div class="mb-6">
+                <h2 class="text-3xl font-bold text-slate-900 border-l-4 border-rose-600 pl-4">2. The Clinical Spectrum</h2>
+                <p class="mt-4 text-lg text-slate-600">
+                    Understanding the difference between Stable Angina, Unstable Angina, NSTEMI, and STEMI is critical for prioritization.
+                    Select a condition to analyze its pathophysiology, ECG changes, and biomarker profile.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+                <!-- Sidebar Selection -->
+                <div class="lg:col-span-1 space-y-2">
+                    <button onclick="loadCondition('stable')" class="condition-btn w-full text-left px-4 py-4 bg-white shadow-sm rounded-lg border border-slate-200 hover:bg-slate-50 font-semibold transition active" id="btn-stable">Chronic Stable Angina</button>
+                    <button onclick="loadCondition('unstable')" class="condition-btn w-full text-left px-4 py-4 bg-white shadow-sm rounded-lg border border-slate-200 hover:bg-slate-50 font-semibold transition" id="btn-unstable">Unstable Angina</button>
+                    <button onclick="loadCondition('nstemi')" class="condition-btn w-full text-left px-4 py-4 bg-white shadow-sm rounded-lg border border-slate-200 hover:bg-slate-50 font-semibold transition" id="btn-nstemi">NSTEMI</button>
+                    <button onclick="loadCondition('stemi')" class="condition-btn w-full text-left px-4 py-4 bg-white shadow-sm rounded-lg border border-slate-200 hover:bg-slate-50 font-semibold transition" id="btn-stemi">STEMI</button>
+                </div>
+
+                <!-- Main Content Area -->
+                <div class="lg:col-span-3 space-y-6">
+                    
+                    <!-- Clinical Context Cards -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <!-- Patho & Pain -->
+                        <div class="bg-white p-6 rounded-xl shadow-md border-t-4 border-blue-500">
+                            <h3 class="text-lg font-bold text-slate-800 mb-2">Pathophysiology & Cues</h3>
+                            <div id="spectrum-patho" class="text-slate-600 text-sm space-y-2 fade-in">
+                                <!-- Content injected via JS -->
+                            </div>
+                        </div>
+
+                        <!-- Nursing Action -->
+                        <div class="bg-white p-6 rounded-xl shadow-md border-t-4 border-rose-500">
+                            <h3 class="text-lg font-bold text-slate-800 mb-2">Priority Nursing Action</h3>
+                            <div id="spectrum-action" class="text-slate-600 text-sm space-y-2 fade-in">
+                                <!-- Content injected via JS -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Visualizations Row -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        
+                        <!-- ECG Simulator -->
+                        <div class="bg-white p-4 rounded-xl shadow-md">
+                            <h3 class="text-sm font-bold text-slate-500 uppercase tracking-wide mb-4">Simulated 12-Lead ECG Pattern</h3>
+                            <div class="chart-container h-48 sm:h-56">
+                                <canvas id="ecgChart"></canvas>
+                            </div>
+                            <p id="ecg-text" class="text-center text-sm font-medium text-slate-700 mt-2 fade-in">Normal ST Segment</p>
+                        </div>
+
+                        <!-- Biomarker Curve -->
+                        <div class="bg-white p-4 rounded-xl shadow-md">
+                            <h3 class="text-sm font-bold text-slate-500 uppercase tracking-wide mb-4">Cardiac Biomarkers (Troponin I)</h3>
+                            <div class="chart-container h-48 sm:h-56">
+                                <canvas id="biomarkerChart"></canvas>
+                            </div>
+                            <p id="bio-text" class="text-center text-sm font-medium text-slate-700 mt-2 fade-in">Negative Biomarkers</p>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 3: Pharmacology -->
+        <section id="meds" class="scroll-mt-24">
+            <div class="mb-6">
+                <h2 class="text-3xl font-bold text-slate-900 border-l-4 border-rose-600 pl-4">3. Pharmacology: "MONA" & Beyond</h2>
+                <p class="mt-4 text-lg text-slate-600">
+                    Click on any medication class to reveal its mechanism of action, therapeutic use in ACS, and critical nursing considerations. 
+                    Remember <strong>MONA</strong> (Morphine, Oxygen, Nitroglycerin, Aspirin) for acute management, but prioritization depends on assessment!
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6" id="med-grid">
+                <!-- Cards generated by JS -->
+            </div>
+        </section>
+
+        <!-- SECTION 4: Interventions -->
+        <section id="procedures" class="scroll-mt-24 pb-12">
+            <div class="mb-6">
+                <h2 class="text-3xl font-bold text-slate-900 border-l-4 border-rose-600 pl-4">4. Reperfusion Procedures</h2>
+                <p class="mt-4 text-lg text-slate-600">
+                    When drug therapy isn't enough, we must mechanically open the vessel. Explore the criteria and care for PCI, Thrombolytics, and CABG.
+                </p>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-lg overflow-hidden">
+                <div class="md:flex">
+                    <div class="md:w-1/3 bg-slate-100 p-6 border-r border-slate-200">
+                        <ul class="space-y-4">
+                            <li>
+                                <button onclick="showProcedure('pci')" class="proc-btn w-full text-left p-3 rounded-lg hover:bg-white hover:shadow-sm transition font-semibold text-slate-700 active-proc border-l-4 border-rose-600 bg-white shadow-sm" data-proc="pci">
+                                    PCI (Angioplasty/Stent)
+                                </button>
+                            </li>
+                            <li>
+                                <button onclick="showProcedure('thrombo')" class="proc-btn w-full text-left p-3 rounded-lg hover:bg-white hover:shadow-sm transition font-semibold text-slate-700 border-l-4 border-transparent" data-proc="thrombo">
+                                    Thrombolytic Therapy
+                                </button>
+                            </li>
+                            <li>
+                                <button onclick="showProcedure('cabg')" class="proc-btn w-full text-left p-3 rounded-lg hover:bg-white hover:shadow-sm transition font-semibold text-slate-700 border-l-4 border-transparent" data-proc="cabg">
+                                    CABG (Bypass Graft)
+                                </button>
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="md:w-2/3 p-8 bg-white">
+                        <div id="proc-content" class="fade-in">
+                            <!-- Content injected via JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="bg-slate-900 text-slate-400 py-8 mt-12">
+        <div class="max-w-7xl mx-auto px-4 text-center">
+            <p>&copy; 2025 Nursing Education Tools. Based on NUR 447 Lecture Material.</p>
+        </div>
+    </footer>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        // --- DATA STORAGE ---
+
+        // 1. Pathophysiology Data
+        const pathoScenarios = {
+            healthy_rest: {
+                supply: 80, demand: 80,
+                text: "At rest, the coronary arteries easily supply enough oxygen to meet the heart's low metabolic demand. Equilibrium exists."
+            },
+            healthy_exertion: {
+                supply: 100, demand: 100,
+                text: "During exertion, demand increases. Healthy arteries dilate to increase supply. Equilibrium is maintained."
+            },
+            cad_exertion: {
+                supply: 60, demand: 100,
+                text: "With CAD, arteries cannot dilate due to plaque. When demand rises (exertion), supply is fixed. The gap causes <strong class='text-rose-600'>ISCHEMIA</strong> (chest pain)."
+            }
+        };
+
+        // 2. Spectrum Data
+        const spectrumData = {
+            stable: {
+                patho: "Fixed plaque partial occlusion. Ischemia occurs only with exertion. Relief with rest/NTG.",
+                pain: "Intermittent chest pain, pressure, lasting few minutes. Predictable.",
+                action: "Rest + Nitroglycerin. Educate on risk factor modification. Non-urgent.",
+                ecgType: "depression", // ST depression
+                biomarkerType: "negative",
+                ecgLabel: "ST Depression (Ischemia)",
+                bioLabel: "Negative Troponin"
+            },
+            unstable: {
+                patho: "Plaque rupture + partial thrombus. Unpredictable. Occurs at rest or worsening pattern.",
+                pain: "New onset, occurs at rest, or worsening frequency/duration (>10 mins).",
+                action: "Treat as MI until proven otherwise! ECG, Biomarkers, MONA.",
+                ecgType: "depression",
+                biomarkerType: "negative",
+                ecgLabel: "ST Depression / T-Wave Inversion",
+                bioLabel: "Negative Troponin"
+            },
+            nstemi: {
+                patho: "Partial occlusion by thrombus sufficient to cause tissue damage (infarction).",
+                pain: "Severe chest pain, unrelieved by rest/NTG. Associated with N/V, diaphoresis.",
+                action: "Admit to ICU/Tele. Heparin drip. Cath lab within 12-72 hrs.",
+                ecgType: "depression",
+                biomarkerType: "positive",
+                ecgLabel: "ST Depression / T-Wave Inversion",
+                bioLabel: "Positive Troponin (Elevated)"
+            },
+            stemi: {
+                patho: "Total occlusion by thrombus. Full thickness muscle necrosis starting.",
+                pain: "Crushing, severe pain. 'Elephant on chest'. Doom. >30 mins.",
+                action: "<strong class='text-rose-600'>EMERGENCY!</strong> Reperfusion (PCI) within 90 mins. Thrombolytics if PCI unavailable.",
+                ecgType: "elevation", // ST Elevation
+                biomarkerType: "positive",
+                ecgLabel: "ST ELEVATION (Injury)",
+                bioLabel: "Positive Troponin (Elevated)"
+            }
+        };
+
+        // 3. Medications Data
+        const medications = [
+            {
+                name: "Nitroglycerin",
+                class: "Nitrate / Vasodilator",
+                use: "First-line for angina & acute MI pain.",
+                nursing: "Monitor BP (hypotension). Replace bottle every 6 mo. Should tingle under tongue. Headache is common (take Tylenol). Max 3 doses q5min."
+            },
+            {
+                name: "Aspirin",
+                class: "Antiplatelet",
+                use: "Prevents platelet aggregation / clot growth.",
+                nursing: "Chewable (324mg) for acute ACS. Daily (81mg) for chronic CAD. Watch for GI bleeding."
+            },
+            {
+                name: "Beta Blockers",
+                class: "Antihypertensive (-olol)",
+                use: "Decrease O2 demand by lowering HR & BP.",
+                nursing: "Hold if HR < 60 or SBP < 100. Caution in asthma. Do not stop abruptly."
+            },
+            {
+                name: "Morphine",
+                class: "Opioid Analgesic",
+                use: "Pain & Anxiety relief; Vasodilation (decreases preload).",
+                nursing: "Monitor respirations and BP. Use if NTG fails to relieve pain."
+            },
+            {
+                name: "ACE Inhibitors",
+                class: "Antihypertensive (-pril)",
+                use: "Prevent ventricular remodeling post-MI.",
+                nursing: "Start within 24h. Monitor K+ and BP. Watch for dry cough or angioedema."
+            },
+            {
+                name: "Statins",
+                class: "Lipid Lowering",
+                use: "Stabilize plaque, lower LDL.",
+                nursing: "Monitor liver enzymes. Report muscle pain (rhabdomyolysis) immediately."
+            }
+        ];
+
+        // 4. Procedures Data
+        const procedures = {
+            pci: {
+                title: "Percutaneous Coronary Intervention (PCI)",
+                desc: "The Gold Standard. A catheter with a balloon/stent opens the blockage.",
+                details: [
+                    "<strong>Goal:</strong> Door-to-balloon time < 90 mins for STEMI.",
+                    "<strong>Post-Op:</strong> Monitor access site (femoral/radial) for bleeding.",
+                    "<strong>Pulse Check:</strong> Assess pulse, color, temp distal to insertion site.",
+                    "<strong>Flat Time:</strong> Keep leg straight if femoral access used."
+                ]
+            },
+            thrombo: {
+                title: "Thrombolytic Therapy (tPA)",
+                desc: "Clot-busting medication. Used if PCI is not available or transport > 120 mins.",
+                details: [
+                    "<strong>Goal:</strong> Door-to-needle time < 30 mins.",
+                    "<strong>Success:</strong> Return of ST segment to baseline + relief of pain.",
+                    "<strong>Contraindications:</strong> Active bleeding, hx of brain bleed, recent major surgery.",
+                    "<strong>Risk:</strong> Monitor neuro status for intracranial hemorrhage."
+                ]
+            },
+            cabg: {
+                title: "Coronary Artery Bypass Graft (CABG)",
+                desc: "Open heart surgery. A vessel (saphenous vein/mammary artery) bypasses the blockage.",
+                details: [
+                    "<strong>Indication:</strong> Left Main blockage >50%, or 3-vessel disease.",
+                    "<strong>Process:</strong> Sternotomy + Cardiopulmonary Bypass (CPB).",
+                    "<strong>ICU Care:</strong> Monitor chest tube drainage (>150ml/hr is bad!).",
+                    "<strong>Complications:</strong> Dysrhythmias (A-Fib), infection, bleeding."
+                ]
+            }
+        };
+
+        // --- CHART INITIALIZATION ---
+
+        let supplyChartInstance, ecgChartInstance, bioChartInstance;
+
+        function initCharts() {
+            // 1. Supply Demand Chart
+            const ctx1 = document.getElementById('supplyDemandChart').getContext('2d');
+            supplyChartInstance = new Chart(ctx1, {
+                type: 'bar',
+                data: {
+                    labels: ['O2 Supply', 'O2 Demand'],
+                    datasets: [{
+                        label: 'Levels',
+                        data: [80, 80],
+                        backgroundColor: ['#3b82f6', '#ef4444'], // Blue, Red
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: { y: { beginAtZero: true, max: 120, display: false }, x: { grid: { display: false } } },
+                    plugins: { legend: { display: false } }
+                }
+            });
+
+            // 2. ECG Chart (Simulated Data)
+            const ctx2 = document.getElementById('ecgChart').getContext('2d');
+            ecgChartInstance = new Chart(ctx2, {
+                type: 'line',
+                data: {
+                    labels: Array.from({length: 40}, (_, i) => i), // arbitrary x-axis
+                    datasets: [{
+                        label: 'mV',
+                        data: generateECGData('normal'),
+                        borderColor: '#10b981', // Emerald green
+                        borderWidth: 2,
+                        tension: 0.4,
+                        pointRadius: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: { y: { display: false, min: -2, max: 3 }, x: { display: false } },
+                    plugins: { legend: { display: false } },
+                    animation: { duration: 1000 }
+                }
+            });
+
+            // 3. Biomarker Chart
+            const ctx3 = document.getElementById('biomarkerChart').getContext('2d');
+            bioChartInstance = new Chart(ctx3, {
+                type: 'line',
+                data: {
+                    labels: ['0h', '4h', '12h', '24h', '48h', '72h'],
+                    datasets: [{
+                        label: 'Troponin Level',
+                        data: [0, 0, 0, 0, 0, 0],
+                        borderColor: '#6366f1', // Indigo
+                        backgroundColor: 'rgba(99, 102, 241, 0.1)',
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: { y: { beginAtZero: true, max: 50 } },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        // --- LOGIC & INTERACTION FUNCTIONS ---
+
+        // Helper: Generate simulated ECG data points
+        function generateECGData(type) {
+            // Simplified ECG complex: P, Q, R, S, T
+            // Base line 0.
+            // P wave: small bump
+            // QRS: dip, high spike, dip
+            // ST segment: flat, high, or low
+            // T wave: bump
+            
+            let base = [];
+            // Create 2 beats
+            for(let beat=0; beat<2; beat++) {
+                base.push(0, 0.1, 0.2, 0, 0); // P wave
+                base.push(-0.2, 2.5, -0.5); // QRS
+                
+                // ST Segment Logic
+                if (type === 'elevation') {
+                    base.push(1, 1, 1, 1.2, 0.5, 0); // Elevated ST + T wave
+                } else if (type === 'depression') {
+                    base.push(-0.8, -0.8, -0.5, 0.3, 0); // Depressed ST + T wave
+                } else {
+                    base.push(0, 0, 0, 0.4, 0.2, 0); // Normal ST + T wave
+                }
+                
+                base.push(0, 0, 0, 0, 0, 0, 0); // Isoelectric line
+            }
+            return base;
+        }
+
+        function updateBalance(scenario) {
+            // Update buttons style
+            document.querySelectorAll('.scenario-btn').forEach(btn => {
+                btn.classList.remove('ring-2', 'ring-rose-500', 'bg-slate-50');
+                if(btn.dataset.scenario === scenario) {
+                    btn.classList.add('ring-2', 'ring-rose-500', 'bg-slate-50');
+                }
+            });
+
+            const data = pathoScenarios[scenario];
+            
+            // Update Text
+            document.getElementById('patho-explanation').innerHTML = data.text;
+
+            // Update Chart
+            supplyChartInstance.data.datasets[0].data = [data.supply, data.demand];
+            supplyChartInstance.update();
+        }
+
+        function loadCondition(conditionKey) {
+            // Update Buttons
+            document.querySelectorAll('.condition-btn').forEach(btn => {
+                btn.classList.remove('active', 'bg-slate-100');
+                if(btn.id === `btn-${conditionKey}`) {
+                    btn.classList.add('active', 'bg-slate-100');
+                }
+            });
+
+            const data = spectrumData[conditionKey];
+
+            // 1. Text Updates
+            const pathoHtml = `
+                <p><strong>Mechanism:</strong> ${data.patho}</p>
+                <p class="mt-2"><strong>Symptoms:</strong> ${data.pain}</p>
+            `;
+            document.getElementById('spectrum-patho').innerHTML = pathoHtml;
+            document.getElementById('spectrum-action').innerHTML = data.action;
+
+            // 2. ECG Update
+            let ecgData = [];
+            let ecgColor = '#10b981'; // Green default
+            
+            if(data.ecgType === 'elevation') {
+                ecgData = generateECGData('elevation');
+                ecgColor = '#e11d48'; // Red for STEMI
+            } else if (data.ecgType === 'depression') {
+                ecgData = generateECGData('depression');
+                ecgColor = '#f59e0b'; // Amber for ischemia
+            } else {
+                ecgData = generateECGData('normal'); // Stable uses normal resting (usually) or depression on exertion, we'll show depression for simplicity of ischemia concept if implied exertion, but stable at rest is normal. Let's use depression to show ischemia potential.
+                if(conditionKey === 'stable') ecgData = generateECGData('depression'); // Show ischemia
+            }
+
+            ecgChartInstance.data.datasets[0].data = ecgData;
+            ecgChartInstance.data.datasets[0].borderColor = ecgColor;
+            ecgChartInstance.update();
+            document.getElementById('ecg-text').innerText = data.ecgLabel;
+
+            // 3. Biomarker Update
+            let bioData = [0, 0, 0, 0, 0, 0];
+            if(data.biomarkerType === 'positive') {
+                bioData = [0, 5, 25, 45, 30, 10]; // Typical rise/fall
+            }
+            bioChartInstance.data.datasets[0].data = bioData;
+            bioChartInstance.update();
+            document.getElementById('bio-text').innerText = data.bioLabel;
+        }
+
+        function renderMedCards() {
+            const container = document.getElementById('med-grid');
+            let html = '';
+            medications.forEach((med, index) => {
+                html += `
+                    <div class="bg-white rounded-lg shadow border border-slate-200 p-5 hover:shadow-md transition cursor-pointer group" onclick="toggleMedDetail(${index})">
+                        <div class="flex justify-between items-center mb-2">
+                            <h3 class="font-bold text-lg text-slate-800">${med.name}</h3>
+                            <span class="text-xs font-semibold px-2 py-1 bg-blue-100 text-blue-800 rounded-full">${med.class}</span>
+                        </div>
+                        <p class="text-sm text-slate-600 mb-3">${med.use}</p>
+                        <div id="med-detail-${index}" class="hidden mt-3 pt-3 border-t border-slate-100 text-sm text-rose-700 bg-rose-50 p-2 rounded">
+                            <strong>Nursing:</strong> ${med.nursing}
+                        </div>
+                        <p class="text-xs text-slate-400 mt-2 text-center group-hover:text-rose-500">Click for nursing considerations</p>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+        }
+
+        function toggleMedDetail(index) {
+            const el = document.getElementById(`med-detail-${index}`);
+            el.classList.toggle('hidden');
+        }
+
+        function showProcedure(key) {
+            // Button styles
+            document.querySelectorAll('.proc-btn').forEach(btn => {
+                btn.classList.remove('active-proc', 'border-rose-600', 'bg-white', 'shadow-sm');
+                btn.classList.add('border-transparent');
+                if(btn.dataset.proc === key) {
+                    btn.classList.add('active-proc', 'border-rose-600', 'bg-white', 'shadow-sm');
+                    btn.classList.remove('border-transparent');
+                }
+            });
+
+            const proc = procedures[key];
+            const contentDiv = document.getElementById('proc-content');
+            
+            // Re-trigger animation
+            contentDiv.classList.remove('fade-in');
+            void contentDiv.offsetWidth; // trigger reflow
+            contentDiv.classList.add('fade-in');
+
+            contentDiv.innerHTML = `
+                <h3 class="text-2xl font-bold text-slate-900 mb-2">${proc.title}</h3>
+                <p class="text-lg text-slate-600 mb-6">${proc.desc}</p>
+                <div class="bg-slate-50 border-l-4 border-blue-500 p-4 rounded-r-lg">
+                    <ul class="list-disc pl-5 space-y-2 text-slate-700">
+                        ${proc.details.map(d => `<li>${d}</li>`).join('')}
+                    </ul>
+                </div>
+            `;
+        }
+
+        function scrollToSection(id) {
+            const el = document.getElementById(id);
+            if(el) el.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // --- INITIALIZATION ---
+        window.onload = function() {
+            initCharts();
+            renderMedCards();
+            
+            // Set defaults
+            loadCondition('stable');
+            showProcedure('pci');
+            updateBalance('healthy_rest');
+        };
+
+    </script>
+</body>
+</html>
